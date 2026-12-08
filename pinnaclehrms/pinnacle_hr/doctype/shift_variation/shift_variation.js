@@ -68,7 +68,7 @@ frappe.ui.form.on("Shift Variation", {
     frm.clear_table("employee_list");
     frm.refresh_field("employee_list");
 
-    let filters = { company: frm.doc.company };
+    let filters = { company: frm.doc.company, status: "Active" };
     if (frm.doc.department) {
       filters.department = frm.doc.department;
     }
