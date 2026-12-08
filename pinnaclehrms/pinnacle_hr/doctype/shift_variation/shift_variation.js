@@ -64,11 +64,15 @@ frappe.ui.form.on("Shift Variation", {
       return;
     }
 
-    // Clear existing
+    // Clear existing employees
     frm.clear_table("employee_list");
     frm.refresh_field("employee_list");
 
-    let filters = { company: frm.doc.company, status: "Active" };
+    let filters = {
+      company: frm.doc.company,
+      status: "Active",
+    };
+
     if (frm.doc.department) {
       filters.department = frm.doc.department;
     }
@@ -79,20 +83,25 @@ frappe.ui.form.on("Shift Variation", {
         doctype: "Employee",
         filters: filters,
         fields: ["name", "employee_name", "department"],
+        limit_page_length: 0,
       },
       callback(res) {
         if (res.message && res.message.length > 0) {
           res.message.forEach((emp) => {
             let row = frm.add_child("employee_list");
+
             row.employee = emp.name;
             row.employee_name = emp.employee_name;
             row.department = emp.department;
           });
 
           frm.refresh_field("employee_list");
-          frappe.msgprint(`${res.message.length} employee(s) added.`);
+
+          frappe.msgprint(
+            `${res.message.length} employee(s) added successfully.`,
+          );
         } else {
-          frappe.msgprint("No employees found");
+          frappe.msgprint("No employees found.");
         }
       },
     });
