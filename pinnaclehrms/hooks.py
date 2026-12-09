@@ -52,9 +52,7 @@ import pinnaclehrms.pinnacle_payroll.overrides.custom_salary_structure_assignmen
 # page_js = {"page" : "public/js/file.js"}
 
 # include js in doctype views
-doctype_js = {
-    "Salary Slip": "pinnacle_hr/doctype/salary_slip/salary_slip.js"
-}
+doctype_js = {"Salary Slip": "pinnacle_hr/doctype/salary_slip/salary_slip.js"}
 doctype_list_js = {"Attendance": "public/js/custom_attendance_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
@@ -142,9 +140,9 @@ permission_query_conditions = {
 # ---------------
 # Override standard doctype classes
 
-# override_doctype_class = {
-# 	"ToDo": "custom_app.overrides.CustomToDo"
-# }
+override_doctype_class = {
+    "Shift Type": "pinnaclehrms.pinnacle_hr.overrides.custom_shift_type.CustomShiftType"
+}
 
 # Document Events
 # ---------------
@@ -159,7 +157,10 @@ doc_events = {
     "Attendance": {
         "before_submit": "pinnaclehrms.pinnacle_hr.helpers.set_particulars.before_save_set_particulars"
     },
-    "Employee Checkin": {"after_insert": "pinnaclehrms.api.attendance_notification"},
+    "Employee Checkin": {
+        "after_insert": "pinnaclehrms.api.attendance_notification",
+        "before_insert": "pinnaclehrms.pinnacle_hr.overrides.custom_employee_checkin.set_default_approval_status"
+    },
     "Salary Slip": {
         "on_submit": "pinnaclehrms.pinnacle_payroll.doctype.salary_slip.salary_slip.update_leave_encashment_status",
         "before_save": "pinnaclehrms.pinnacle_payroll.doctype.salary_slip.salary_slip.before_save",
