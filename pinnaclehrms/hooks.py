@@ -140,9 +140,9 @@ permission_query_conditions = {
 # ---------------
 # Override standard doctype classes
 
-override_doctype_class = {
-    "Shift Type": "pinnaclehrms.pinnacle_hr.overrides.custom_shift_type.CustomShiftType"
-}
+# override_doctype_class = {
+#     "Shift Type": "pinnaclehrms.pinnacle_hr.overrides.custom_shift_type.CustomShiftType"
+# }
 
 # Document Events
 # ---------------
