@@ -27,13 +27,7 @@
    "role": "HR Manager"
   },
   {
-   "role": "Employee"
-  },
-  {
    "role": "System Manager"
-  },
-  {
-   "role": "Employee Self Service"
   }
  ],
  "timeout": 0
