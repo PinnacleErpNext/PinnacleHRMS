@@ -108,9 +108,10 @@ class ShiftVariation(Document):
     def get_employees_for_variation(self) -> list:
         try:
             employees = []
-            if getattr(self, "shift_variation_for_employee", None):
+            if getattr(self, "employee_list", None):
+                
                 employees = [
-                    d.employee for d in self.shift_variation_for_employee if d.employee
+                    d.employee for d in self.employee_list if d.employee
                 ]
 
             if not employees:
