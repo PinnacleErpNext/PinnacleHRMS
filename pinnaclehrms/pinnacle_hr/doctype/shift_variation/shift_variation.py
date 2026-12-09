@@ -114,6 +114,7 @@ class ShiftVariation(Document):
                     d.employee for d in self.employee_list if d.employee
                 ]
 
+
             if not employees:
                 filters = {"company": self.company, "status": "Active"}
 
