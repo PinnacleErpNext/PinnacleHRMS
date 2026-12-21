@@ -1,22 +1,26 @@
 import frappe
 
 
-def get_employee(company=None):
+def get_employee(from_date, to_date, company=None):
     """
-    Fetch active employees.
+    Fetch employees who were employed during the given payroll period.
 
-    If company is provided, only employees from that company
-    are returned.
+    An employee is considered eligible if:
+    1. Date of Joining is on or before the payroll end date.
+    2. Relieving Date is empty OR on/after the payroll start date.
+    3. If company is provided, only employees belonging to that
+       company are returned.
 
     Returns:
-
         {
             "HR-EMP-00001": "Employee One",
             "HR-EMP-00002": "Employee Two"
         }
     """
 
-    filters = {"status": "Active"}
+    filters = {
+        "date_of_joining": ["<=", to_date],
+    }
 
     if company:
         filters["company"] = company
@@ -24,6 +28,10 @@ def get_employee(company=None):
     employees = frappe.get_all(
         "Employee",
         filters=filters,
+        or_filters=[
+            ["relieving_date", "is", "not set"],
+            ["relieving_date", ">=", from_date],
+        ],
         fields=[
             "name",
             "employee_name",
