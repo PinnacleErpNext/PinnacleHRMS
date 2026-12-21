@@ -73,7 +73,7 @@ def load_raw_attendance_data():
     # Employees
     # ---------------------------------------------------------
 
-    employee_list = get_employee(company=company)
+    employee_list = get_employee(payroll_from, payroll_to, company=company)
 
     if not employee_list:
 
