@@ -60,52 +60,63 @@ frappe.ui.form.on("Shift Variation", {
 
   fetch_employees(frm) {
     if (!frm.doc.company) {
-      frappe.msgprint("Please select Company");
-      return;
+        frappe.msgprint("Please select Company");
+        return;
     }
 
-    // Clear existing employees
+    if (!frm.doc.shift_date) {
+        frappe.msgprint("Please select Shift Date");
+        return;
+    }
+
     frm.clear_table("employee_list");
-    frm.refresh_field("employee_list");
 
     let filters = {
-      company: frm.doc.company,
-      relieving_date: [">=", frm.doc.shift_date],
+        company: frm.doc.company,
     };
 
     if (frm.doc.department) {
-      filters.department = frm.doc.department;
+        filters.department = frm.doc.department;
     }
 
     frappe.call({
-      method: "frappe.client.get_list",
-      args: {
-        doctype: "Employee",
-        filters: filters,
-        fields: ["name", "employee_name", "department"],
-        limit_page_length: 0,
-      },
-      callback(res) {
-        if (res.message && res.message.length > 0) {
-          res.message.forEach((emp) => {
-            let row = frm.add_child("employee_list");
+        method: "frappe.client.get_list",
+        args: {
+            doctype: "Employee",
+            filters: filters,
+            or_filters: [
+                ["Employee", "status", "=", "Active"],
+                ["Employee", "relieving_date", ">=", frm.doc.shift_date],
+            ],
+            fields: [
+                "name",
+                "employee_name",
+                "department",
+            ],
+            limit_page_length: 0,
+        },
+        callback(res) {
+            if (res.message && res.message.length) {
+                res.message.forEach((emp) => {
+                    let row = frm.add_child("employee_list");
 
-            row.employee = emp.name;
-            row.employee_name = emp.employee_name;
-            row.department = emp.department;
-          });
+                    row.employee = emp.name;
+                    row.employee_name = emp.employee_name;
+                    row.department = emp.department;
+                });
 
-          frm.refresh_field("employee_list");
+                frm.refresh_field("employee_list");
 
-          frappe.msgprint(
-            `${res.message.length} employee(s) added successfully.`,
-          );
-        } else {
-          frappe.msgprint("No employees found.");
-        }
-      },
+                frappe.msgprint(
+                    `${res.message.length} employee(s) added successfully.`
+                );
+            } else {
+                frm.refresh_field("employee_list");
+                frappe.msgprint("No employees found.");
+            }
+        },
     });
-  },
+},
 });
 
 /* ---------------------------------------------
