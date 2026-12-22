@@ -70,7 +70,7 @@ frappe.ui.form.on("Shift Variation", {
 
     let filters = {
       company: frm.doc.company,
-      status: "Active",
+      relieving_date: [">=", frm.doc.shift_date],
     };
 
     if (frm.doc.department) {
