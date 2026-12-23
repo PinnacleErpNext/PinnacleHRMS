@@ -95,64 +95,87 @@ def _get_month_code(month_name):
 
 def eligible_employee_for_leave_encashment(data):
     """
-    Determines the list of employees eligible for leave encashment based on the provided year, month, and optional company.
-    Args:
-        data (str): A JSON-encoded string containing the following keys:
-            - "year" (int or str): The year for eligibility reference.
-            - "month" (int or str): The month for eligibility reference.
-            - "company" (str, optional): The company to filter employees by.
-    Returns:
-        list[dict]: A list of dictionaries, each representing an employee with the following keys:
-            - "employee": Employee ID.
-            - "employee_name": Name of the employee.
-            - "date_of_joining": Date the employee joined.
-            - "last_encashment_date": Date of the last leave encashment, if any.
-            - "next_encashment_date": Date of the next eligible encashment, if any.
-            - "eligible": "Yes" if the employee is eligible for leave encashment, "No" otherwise.
-            - "generate_encashment": HTML button string for triggering leave encashment generation.
-    Raises:
-        frappe.ValidationError: If "year" or "month" is not provided in the input data.
-    Notes:
-        - Employees must have completed at least one year of service to be eligible.
-        - If a next encashment date exists, eligibility is further checked against the provided month and year.
-        - Only employees with "Active" status (and optionally matching the specified company) are considered.
+    Determines the list of employees eligible for leave encashment
+    based on the provided year, month, and optional company.
+
+    Active employees and employees whose relieving date falls within
+    the selected month are considered.
     """
     data = json.loads(data)
-    year = data.get("year")
-    month = data.get("month")
 
-    # Ensure valid year and month values
+    year = int(data.get("year"))
+    month = int(data.get("month"))
+
     if not year or not month:
         frappe.throw("Year and Month are required!")
 
-    # Set reference date (1st day of given month and year)
     reference_date = datetime(
-        int(year), int(month), calendar.monthrange(year, month)[1]
+        year,
+        month,
+        calendar.monthrange(year, month)[1],
+    )
+
+    period_start = date(year, month, 1)
+    period_end = date(
+        year,
+        month,
+        calendar.monthrange(year, month)[1],
     )
 
     eligible_employee_list = []
-    filters = {"status": "Active"}
+
+    # Query Builder DocTypes
+    Employee = frappe.qb.DocType("Employee")
+    LeaveEncashment = frappe.qb.DocType("Pinnacle Leave Encashment")
+
+    # Fetch Active employees OR employees relieved during selected month
+    employee_query = (
+        frappe.qb.from_(Employee)
+        .select(
+            Employee.name,
+            Employee.employee_name,
+            Employee.date_of_joining,
+            Employee.relieving_date,
+        )
+        .where(
+            (Employee.status == "Active")
+            | (
+                (Employee.relieving_date >= period_start)
+                & (Employee.relieving_date <= period_end)
+            )
+        )
+    )
 
     if data.get("company"):
-        filters = {"status": "Active", "company": data.get("company")}
-    emp_list = frappe.db.get_list(
-        "Employee",
-        filters=filters,
-        fields=["employee", "employee_name", "date_of_joining"],
-    )
+        employee_query = employee_query.where(Employee.company == data.get("company"))
+
+    emp_list = employee_query.run(as_dict=True)
 
     for emp in emp_list:
         date_of_joining = emp.get("date_of_joining")
 
         if date_of_joining:
+
             # Calculate difference in years
-            years_difference = relativedelta(reference_date, date_of_joining).years
-            last_encashment = frappe.get_all(
-                "Pinnacle Leave Encashment",
-                filters={"employee": emp.get("employee")},
-                fields=["encashment_date", "next_encashment_date"],
-                order_by="encashment_date desc",
-                limit_page_length=1,
+            years_difference = relativedelta(
+                reference_date,
+                date_of_joining,
+            ).years
+
+            # Fetch latest leave encashment using Query Builder
+            last_encashment = (
+                frappe.qb.from_(LeaveEncashment)
+                .select(
+                    LeaveEncashment.encashment_date,
+                    LeaveEncashment.next_encashment_date,
+                )
+                .where(LeaveEncashment.employee == emp.get("name"))
+                .orderby(
+                    LeaveEncashment.encashment_date,
+                    order=frappe.qb.desc,
+                )
+                .limit(1)
+                .run(as_dict=True)
             )
 
             last_encashment_date = (
@@ -162,7 +185,9 @@ def eligible_employee_for_leave_encashment(data):
             next_encashment_date = (
                 last_encashment[0]["next_encashment_date"] if last_encashment else None
             )
+
             eligibility = "Yes" if years_difference >= 1 else "No"
+
             if years_difference >= 1:
                 if next_encashment_date:
                     if (
@@ -176,21 +201,42 @@ def eligible_employee_for_leave_encashment(data):
                     eligibility = "Yes"
             else:
                 eligibility = "No"
-            encashment_data = frappe.db.sql(
-                """
-                                       SELECT tple.name FROM `tabPinnacle Leave Encashment` tple WHERE tple.employee = %s AND MONTH(to_date) = %s AND  YEAR(to_date) = %s
-                                       """,
-                (emp.get("employee"), month, year),
+
+            # Check existing encashment for selected period
+            encashment_data = (
+                frappe.qb.from_(LeaveEncashment)
+                .select(LeaveEncashment.name)
+                .where(
+                    (LeaveEncashment.employee == emp.get("name"))
+                    & (LeaveEncashment.from_date <= period_end)
+                    & (LeaveEncashment.to_date >= period_start)
+                    & (LeaveEncashment.docstatus != 2)
+                )
+                .run(as_dict=True)
             )
-            print(f"Encashment Data: {encashment_data}")
+
             if encashment_data:
-                encashment = f'<a href="/app/pinnacle-leave-encashment/{encashment_data[0][0]}" target="_blank">{encashment_data[0][0]}</a>'
+                docname = encashment_data[0]["name"]
+
+                encashment = (
+                    f'<a href="/app/pinnacle-leave-encashment/'
+                    f'{docname}" target="_blank">{docname}</a>'
+                )
             else:
-                encashment = f"<button class='btn btn-sm btn-primary generate-encashment' data-emp='{emp.get('employee')}' data-empname='{emp.get('employee_name')}' data-doj='{emp.get('date_of_joining')}' data-last='{last_encashment_date}' data-next='{next_encashment_date}'>Generate</button>"
+                encashment = (
+                    f"<button class='btn btn-sm btn-primary "
+                    f"generate-encashment' "
+                    f"data-emp='{emp.get('name')}' "
+                    f"data-empname='{emp.get('employee_name')}' "
+                    f"data-doj='{emp.get('date_of_joining')}' "
+                    f"data-last='{last_encashment_date}' "
+                    f"data-next='{next_encashment_date}'>"
+                    f"Generate</button>"
+                )
 
             eligible_employee_list.append(
                 {
-                    "employee": emp.get("employee"),
+                    "employee": emp.get("name"),
                     "employee_name": emp.get("employee_name"),
                     "date_of_joining": date_of_joining,
                     "last_encashment_date": last_encashment_date,
